@@ -1,0 +1,7 @@
+<launch>
+  <node pkg="movement_control" type="ddsm_serial_odom.py" name="ddsm_serial_odom" output="screen">
+    <param name="_wheel_radius_m" value="0.05"/>
+    <param name="_wheel_base_m" value="0.43"/>
+    <param name="_publish_rate" value="50.0"/>
+  </node>
+</launch>

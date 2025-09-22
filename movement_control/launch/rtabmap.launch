@@ -1,0 +1,87 @@
+<launch>
+  <node pkg="tf" type="static_transform_publisher" name="base_to_footprint_broadcaster"
+      args="0 0 -0.3 0 0 0 /base_link /base_footprint 100"/>
+  <node pkg="tf" type="static_transform_publisher" name="base_to_laser_broadcaster"
+      args="0.18 0 0.27 0 0 0 /base_link /laser 100"/>
+  <include file="$(find rplidar_ros)/launch/rplidar_c1.launch" />
+  <arg name="argPath" default="$(find ascamera)/configurationfiles"/>
+  <node pkg="movement_control" type="ddsm_serial_odom.py" name="ddsm_serial_odom" output="screen">
+    <param name="_wheel_radius_m" value="0.05"/>
+    <param name="_wheel_base_m" value="0.43"/>
+    <param name="_publish_rate" value="50.0"/>
+  </node>
+  <node pkg="ascamera" name="ascamera_hp60c" type="ascamera_node" respawn="true" output="screen">
+
+      <param name = "depth_width" type="int" value="640"/>
+      <param name = "depth_height" type="int" value="480"/>
+      <param name = "rgb_width" type="int" value="640"/>
+      <param name = "rgb_height" type="int" value="480"/>
+      <param name = "fps" type="int" value="30"/>
+
+      <!-- usb bus number: -1 not specified-->
+      <param name = "usb_bus_no" type="int" value="-1"/>
+      <!-- usb path(port numbers): "null" not specified-->
+      <param name = "usb_path" type="str" value="null"/>
+      <!-- confiPath: configuration file path -->
+      <param name = "confiPath" type="str" value="$(arg argPath)"/>
+
+      <!-- color_pcl: Color point cloud.
+            Precondition: It is necessary to turn on depth and RGB alignment in the configuration file.
+            (Default alignment of configuration file) -->
+      <param name = "color_pcl" type="boolean" value="false"/>
+      <param name = "pub_mono8" type="boolean" value="false"/>
+      <param name = "pub_tfTree" type="boolean" value="true"/>
+
+  </node>
+  <!-- 相机 tf -->
+  <node pkg="tf" type="static_transform_publisher" name="base_to_camera"
+        args="0.18 0 0.27 0 0 0 base_link ascamera_hp60c_camera_link_0 100" />
+
+  <group ns="rtabmap">
+
+    <!-- Use RGBD synchronization -->
+    <!-- Here is a general example using a standalone nodelet, 
+         but it is recommended to attach this nodelet to nodelet 
+         manager of the camera to avoid topic serialization -->
+    <node pkg="nodelet" type="nodelet" name="rgbd_sync" args="standalone rtabmap_sync/rgbd_sync" output="screen">
+      <remap from="rgb/image"       to="/ascamera_hp60c/rgb0/image"/>
+      <remap from="depth/image"     to="/ascamera_hp60c/depth0/image_raw"/>
+      <remap from="rgb/camera_info" to="/ascamera_hp60c/rgb0/camera_info"/>
+      <remap from="rgbd_image"      to="rgbd_image"/> <!-- output -->
+      
+      <!-- Should be true for not synchronized camera topics 
+           (e.g., false for kinectv2, zed, realsense, true for xtion, kinect360)-->
+      <param name="approx_sync"       value="false"/> 
+    </node>
+
+    <node name="rtabmap" pkg="rtabmap_slam" type="rtabmap" output="screen" args="--delete_db_on_start">
+          <param name="frame_id" type="string" value="base_link"/>
+
+          <param name="subscribe_depth" type="bool" value="false"/>
+          <param name="subscribe_rgbd" type="bool" value="true"/>
+          <param name="subscribe_rgb" type="bool" value="false"/>
+          <param name="subscribe_scan" type="bool" value="true"/>
+
+          <remap from="odom" to="/odom"/>
+          <remap from="scan" to="/scan"/>
+          <remap from="rgbd_image" to="rgbd_image"/>
+
+          <param name="sync_queue_size" type="int" value="10"/>
+
+          <!-- RTAB-Map's parameters -->
+          <param name="RGBD/ProximityPathMaxNeighbors" type="string" value="10"/>
+          <param name="RGBD/NeighborLinkRefining" type="string" value="true"/>
+          <param name="RGBD/ProximityBySpace"     type="string" value="true"/>
+          <param name="RGBD/AngularUpdate"        type="string" value="0.01"/>
+          <param name="RGBD/LinearUpdate"         type="string" value="0.01"/>
+          <param name="RGBD/OptimizeFromGraphEnd" type="string" value="false"/>
+          <param name="Grid/Sensor"               type="string" value="true"/> <!-- occupancy grid from camera/lidar -->
+          <param name="Reg/Force3DoF"             type="string" value="true"/>
+          <param name="Reg/Strategy"              type="string" value="1"/> <!-- 1=ICP -->
+          
+          <!-- ICP parameters -->
+          <param name="Icp/VoxelSize"                 type="string" value="0.05"/>
+          <param name="Icp/MaxCorrespondenceDistance" type="string" value="0.1"/>
+    </node>
+  </group>
+</launch>

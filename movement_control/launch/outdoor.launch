@@ -1,0 +1,5 @@
+<launch>
+<include file="$(find wheeltec_gps_driver)/launch/wheeltec_gps_driver.launch" />
+<include file="$(find rplidar_ros)/launch/rplidar_c1.launch" />
+<include file="$(find yesense_imu)/launch/yesense_ahrs.launch" />
+</launch>
